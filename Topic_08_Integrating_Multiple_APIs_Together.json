@@ -1,0 +1,247 @@
+{
+  "name": "N8N API Orchestration Workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e8a08001-0001-4000-8000-000000000001",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"ticketId\": \"TCK-8855\",\n  \"customerEmail\": \"alice@example.com\",\n  \"issueDescription\": \"My account password reset button is not working.\"\n}",
+        "options": {}
+      },
+      "id": "e8a08001-0002-4000-8000-000000000002",
+      "name": "Incoming Support Ticket",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        380,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "fields": {
+          "values": [
+            {
+              "name": "transactionId",
+              "stringValue": "={{ 'TX-' + $now.toFormat('yyyyMMddHHmmss') + '-' + Math.floor(Math.random()*1000) }}"
+            },
+            {
+              "name": "ticketId",
+              "stringValue": "={{ $json.ticketId }}"
+            },
+            {
+              "name": "customerEmail",
+              "stringValue": "={{ $json.customerEmail }}"
+            },
+            {
+              "name": "issueDescription",
+              "stringValue": "={{ $json.issueDescription }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e8a08001-0003-4000-8000-000000000003",
+      "name": "Initialize Transaction",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        600,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "fields": {
+          "values": [
+            {
+              "name": "customerId",
+              "stringValue": "={{ $json.customerEmail === 'alice@example.com' ? 'CUST-7744' : 'CUST-9999' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e8a08001-0004-4000-8000-000000000004",
+      "name": "Customer Database Lookup",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        820,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://jsonplaceholder.typicode.com/posts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Correlation-ID",
+              "value": "={{ $json.transactionId }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"transactionId\": \"{{ $json.transactionId }}\",\n  \"customerId\": \"{{ $json.customerId }}\",\n  \"ticketId\": \"{{ $json.ticketId }}\",\n  \"details\": \"{{ $json.issueDescription }}\",\n  \"status\": \"LOGGED\"\n}",
+        "options": {}
+      },
+      "id": "e8a08001-0005-4000-8000-000000000005",
+      "name": "Log to Database",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://postman-echo.com/post",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"alertType\": \"EMAIL\",\n  \"recipient\": \"{{ $('Initialize Transaction').item.json.customerEmail }}\",\n  \"subject\": \"Support Ticket {{ $('Initialize Transaction').item.json.ticketId }} Logged\",\n  \"body\": \"Hi, your ticket has been successfully registered under Transaction ID {{ $json.transactionId }}. We will investigate shortly.\"\n}",
+        "options": {}
+      },
+      "id": "e8a08001-0006-4000-8000-000000000006",
+      "name": "Send Notification Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1260,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Incoming Support Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Incoming Support Ticket": {
+      "main": [
+        [
+          {
+            "node": "Initialize Transaction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initialize Transaction": {
+      "main": [
+        [
+          {
+            "node": "Customer Database Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer Database Lookup": {
+      "main": [
+        [
+          {
+            "node": "Log to Database",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to Database": {
+      "main": [
+        [
+          {
+            "node": "Send Notification Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {
+    "Incoming Support Ticket": [
+      {
+        "json": {
+          "ticketId": "TCK-8855",
+          "customerEmail": "alice@example.com",
+          "issueDescription": "My account password reset button is not working."
+        }
+      }
+    ],
+    "Initialize Transaction": [
+      {
+        "json": {
+          "transactionId": "TX-20261127162614-456",
+          "ticketId": "TCK-8855",
+          "customerEmail": "alice@example.com",
+          "issueDescription": "My account password reset button is not working."
+        }
+      }
+    ],
+    "Customer Database Lookup": [
+      {
+        "json": {
+          "transactionId": "TX-20261127162614-456",
+          "ticketId": "TCK-8855",
+          "customerEmail": "alice@example.com",
+          "issueDescription": "My account password reset button is not working.",
+          "customerId": "CUST-7744"
+        }
+      }
+    ],
+    "Log to Database": [
+      {
+        "json": {
+          "transactionId": "TX-20261127162614-456",
+          "customerId": "CUST-7744",
+          "ticketId": "TCK-8855",
+          "details": "My account password reset button is not working.",
+          "status": "LOGGED",
+          "id": 101
+        }
+      }
+    ],
+    "Send Notification Alert": [
+      {
+        "json": {
+          "json": {
+            "alertType": "EMAIL",
+            "recipient": "alice@example.com",
+            "subject": "Support Ticket TCK-8855 Logged",
+            "body": "Hi, your ticket has been successfully registered under Transaction ID TX-20261127162614-456. We will investigate shortly."
+          },
+          "url": "https://postman-echo.com/post"
+        }
+      }
+    ]
+  }
+}
